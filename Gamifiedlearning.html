@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gamified Learning - Games Library</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #0b132b;
+      color: #f0f4f8;
+      margin: 0;
+      padding: 20px;
+    }
+    h1 {
+      text-align: center;
+      margin-bottom: 30px;
+      color: #5bc0be;
+    }
+    .games-container {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 20px;
+    }
+    .game-card {
+      background: #1c2541;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+      text-align: center;
+      transition: transform 0.3s;
+    }
+    .game-card:hover {
+      transform: translateY(-8px);
+    }
+    .game-card img {
+      width: 100%;
+      height: 150px;
+      object-fit: cover;
+    }
+    .game-card h3 {
+      margin: 12px 0;
+      color: #fff;
+      font-size: 18px;
+    }
+  </style>
+</head>
+<body>
+  <h1> Games Library</h1>
+  <div class="games-container">
+    <div class="game-card">
+      <img src="https://wallpapers.com/images/hd/cool-math-8ry8hrdb04231pf8.jpg" alt="Anatomy Explorer">
+      <a href="mathsrusher.html">Play</a>
+      <h3>Maths Rusher</h3>
+    </div>
+    <div class="game-card">
+      <img src="https://img.freepik.com/free-vector/atom-illustration-model-with-electrons-neutron-isolated_1284-53084.jpg?semt=ais_hybrid&w=740&q=80 " alt="Physics fun">
+      <a href="a1.html">Play</a>
+      <h3>Physics Fun </h3>
+    </div>
+    <!-- <div class="game-card">
+      <img src="https://via.placeholder.com/200x150.png?text=Circuit" alt="Circuit Builder">
+      <h3>Circuit Builder</h3>
+    </div> -->
+    <div class="game-card">
+      <img src="https://thumbs.dreamstime.com/b/periodic-table-elements-side-view-248213738.jpg" alt="Chemistry Lab">
+      <h3>Chemistry Lab</h3>
+    </div>
+    <!-- <div class="game-card">
+      <img src="https://via.placeholder.com/200x150.png?text=Physics" alt="Physics Simulator">
+      <h3>Physics Simulator</h3>
+    </div>
+    <div class="game-card">
+      <img src="https://via.placeholder.com/200x150.png?text=Biology" alt="Biology Quiz">
+      <h3>Biology Quiz</h3>
+    </div>
+    <div class="game-card">
+      <img src="https://via.placeholder.com/200x150.png?text=Geometry" alt="Geometry Builder">
+      <h3>Geometry Builder</h3>
+    </div> -->
+    <div class="game-card">
+      <img src="data:image/jpeg;base64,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" alt="Space Explorer">
+      <h3>Space Explorer</h3>
+    </div>
+    <!-- <div class="game-card">
+      <img src="https://via.placeholder.com/200x150.png?text=Robotics" alt="Robotics Lab">
+      <h3>Robotics Lab</h3>
+    </div>
+    <div class="game-card">
+      <img src="https://via.placeholder.com/200x150.png?text=AI+Challenge" alt="AI Challenge">
+      <h3>AI Challenge</h3> -->
+    </div>
+  </div>
+</body>
+</html>

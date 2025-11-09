@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Projectile Motion — Physics Game</title>
+  <style>
+    :root{ --bg:#0b1220; --card:#0f1724; --accent:#4fd1c5; --muted:#9aa6b2; }
+    html,body{ height:100%; margin:0; font-family:Inter,Roboto,Arial; background:linear-gradient(180deg,#071028,#001029); color:#e6eef8 }
+    .app{ display:flex; gap:18px; padding:18px; height:100vh; box-sizing:border-box; }
+    .left{ flex:1; display:flex; flex-direction:column; gap:12px }
+    .panel{ background:rgba(255,255,255,0.04); padding:12px; border-radius:12px; backdrop-filter: blur(6px); }
+    canvas{ width:100%; height:60vh; background: linear-gradient(180deg,#6fb8ff11,#0b1220); border-radius:8px; display:block }
+    .controls{ display:flex; gap:8px; flex-wrap:wrap; align-items:center }
+    label{ font-size:13px; color:var(--muted) }
+    input[type=range]{ width:160px }
+    .btn{ padding:8px 12px; border-radius:8px; border:none; cursor:pointer; background:var(--accent); color:#012; font-weight:700 }
+    .small{ font-size:13px; color:var(--muted) }
+    .right{ width:360px; display:flex; flex-direction:column; gap:12px }
+    .stat{ display:flex; justify-content:space-between; padding:8px; border-radius:8px; background:rgba(255,255,255,0.02) }
+    .footer{ font-size:12px; color:var(--muted); text-align:center; margin-top:8px }
+    .input-row{ display:flex; gap:8px; align-items:center }
+    .toggle{ display:inline-flex; align-items:center; gap:8px }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="left">
+      <div class="panel">
+        <h2>🚀 Projectile Motion — Interactive Simulator</h2>
+        <p class="small">Adjust initial speed and angle, then press <strong>Launch</strong>. Live calculations show range, time of flight and max height.</p>
+      </div>
+
+      <div class="panel">
+        <canvas id="world" width="1200" height="600"></canvas>
+      </div>
+
+      <div class="panel controls">
+        <div>
+          <label>Initial speed (m/s)</label><br>
+          <input id="speed" type="range" min="1" max="120" value="40"><span id="speedVal">40</span>
+        </div>
+        <div>
+          <label>Angle (°)</label><br>
+          <input id="angle" type="range" min="1" max="89" value="45"><span id="angleVal">45</span>
+        </div>
+        <div>
+          <label>Gravity (m/s²)</label><br>
+          <input id="gravity" type="range" min="1" max="20" value="9.8" step="0.1"><span id="gVal">9.8</span>
+        </div>
+
+        <div style="min-width:160px">
+          <label>Air resistance</label><br>
+          <select id="dragMode">
+            <option value="none">None (vacuum)</option>
+            <option value="linear">Linear (small)</option>
+            <option value="quadratic">Quadratic (realistic)</option>
+          </select>
+        </div>
+
+        <div style="margin-left:auto; display:flex; gap:8px">
+          <button class="btn" id="launchBtn">Launch</button>
+          <button class="btn" id="pauseBtn">Pause</button>
+          <button class="btn" id="resetBtn">Reset</button>
+        </div>
+      </div>
+
+      <div class="panel small">
+        <strong>Equations used:</strong>
+        <ul>
+          <li>Without drag: x(t)=v₀ cosθ · t, y(t)=v₀ sinθ · t - ½ g t²</li>
+          <li>Range (vacuum): R = v₀² sin(2θ) / g</li>
+          <li>Time of flight (vacuum): T = 2 v₀ sinθ / g</li>
+        </ul>
+      </div>
+
+    </div>
+
+    <div class="right">
+      <div class="panel">
+        <h3>Live Calculations</h3>
+        <div class="stat"><div>Initial speed</div><div id="statSpeed">40 m/s</div></div>
+        <div class="stat"><div>Angle</div><div id="statAngle">45°</div></div>
+        <div class="stat"><div>Gravity</div><div id="statG">9.8 m/s²</div></div>
+        <div class="stat"><div>Drag mode</div><div id="statDrag">None</div></div>
+        <hr style="border:none;border-top:1px solid rgba(255,255,255,0.04)">
+        <div class="stat"><div>Time of flight</div><div id="tof">— s</div></div>
+        <div class="stat"><div>Max height</div><div id="hmax">— m</div></div>
+        <div class="stat"><div>Range</div><div id="range">— m</div></div>
+      </div>
+
+      <div class="panel">
+        <h3>How to use</h3>
+        <ol>
+          <li>Set speed, angle and gravity.</li>
+          <li>Choose air resistance model.</li>
+          <li>Click <strong>Launch</strong>. Watch the trajectory and calculations update live.</li>
+        </ol>
+      </div>
+
+      <div class="panel">
+        <h3>Settings</h3>
+        <div class="input-row"><label>Real-time path</label><input id="realtime" type="checkbox" checked></div>
+        <div class="input-row"><label>Show vector components</label><input id="vectors" type="checkbox" checked></div>
+      </div>
+
+      <div class="panel footer">Made for Class 12 physics — projectile motion. You can export data or tweak constants.</div>
+    </div>
+  </div>
+
+<script>
+// --- Simple 2D projectile simulator with optional drag ---
+const canvas = document.getElementById('world');
+const ctx = canvas.getContext('2d');
+const DPR = window.devicePixelRatio || 1;
+canvas.width = canvas.clientWidth * DPR;
+canvas.height = canvas.clientHeight * DPR;
+ctx.scale(DPR, DPR);
+
+// DOM
+const speedRange = document.getElementById('speed');
+const angleRange = document.getElementById('angle');
+const gravityRange = document.getElementById('gravity');
+const dragMode = document.getElementById('dragMode');
+const launchBtn = document.getElementById('launchBtn');
+const pauseBtn = document.getElementById('pauseBtn');
+const resetBtn = document.getElementById('resetBtn');
+const speedVal = document.getElementById('speedVal');
+const angleVal = document.getElementById('angleVal');
+const gVal = document.getElementById('gVal');
+const statSpeed = document.getElementById('statSpeed');
+const statAngle = document.getElementById('statAngle');
+const statG = document.getElementById('statG');
+const statDrag = document.getElementById('statDrag');
+const tofEl = document.getElementById('tof');
+const hmaxEl = document.getElementById('hmax');
+const rangeEl = document.getElementById('range');
+const realtime = document.getElementById('realtime');
+const vectors = document.getElementById('vectors');
+
+// state
+let v0 = parseFloat(speedRange.value);
+let angleDeg = parseFloat(angleRange.value);
+let g = parseFloat(gravityRange.value);
+let mode = dragMode.value;
+let running = false;
+let paused = false;
+let t = 0;
+let dt = 0.016; // simulation step (s)
+let traj = [];
+let pos = { x:0, y:0 };
+let vel = { x:0, y:0 };
+
+// physical parameters for drag
+const mass = 0.2; // kg (arbitrary)
+const kLinear = 0.1; // linear drag coeff
+const kQuad = 0.02; // quadratic drag coeff (air density * Cd * A / 2)
+
+// coordinate mapping
+const margin = 40;
+function worldToCanvas(wx, wy){
+  // world: meters; we'll scale so that typical range fits
+  const scale = computeScale();
+  const cx = margin + wx*scale;
+  const cy = canvas.clientHeight - margin - wy*scale;
+  return { x: cx, y: cy };
+}
+
+function computeScale(){
+  // choose scale so that expected range fits in canvas width
+  // estimate vacuum range R_est = v0^2 * sin(2θ)/g
+  const theta = angleDeg * Math.PI/180;
+  const R_est = (v0*v0 * Math.sin(2*theta)) / Math.max(g,0.0001);
+  // want R_est to occupy about 70% of canvas width
+  const targetWidth = canvas.clientWidth - margin*2;
+  const scale = Math.max(20, targetWidth*0.7 / Math.max(R_est, 1)); // px per m
+  return scale;
+}
+
+// UI updates
+function updateUI(){
+  v0 = parseFloat(speedRange.value);
+  angleDeg = parseFloat(angleRange.value);
+  g = parseFloat(gravityRange.value);
+  mode = dragMode.value;
+  speedVal.innerText = v0;
+  angleVal.innerText = angleDeg;
+  gVal.innerText = g;
+  statSpeed.innerText = `${v0} m/s`;
+  statAngle.innerText = `${angleDeg}°`;
+  statG.innerText = `${g} m/s²`;
+  statDrag.innerText = mode === 'none' ? 'None' : (mode==='linear' ? 'Linear' : 'Quadratic');
+  // analytic vacuum calculations
+  const theta = angleDeg * Math.PI/180;
+  const T_vac = (2 * v0 * Math.sin(theta)) / g;
+  const H_vac = (v0*v0 * Math.sin(theta)*Math.sin(theta)) / (2*g);
+  const R_vac = (v0*v0 * Math.sin(2*theta)) / g;
+  tofEl.innerText = Number.isFinite(T_vac) ? T_vac.toFixed(2) + ' s' : '—';
+  hmaxEl.innerText = Number.isFinite(H_vac) ? H_vac.toFixed(2) + ' m' : '—';
+  rangeEl.innerText = Number.isFinite(R_vac) ? R_vac.toFixed(2) + ' m' : '—';
+}
+updateUI();
+
+// reset
+function resetSim(){
+  running = false; paused = false; t = 0; traj = []; pos = {x:0,y:0};
+  vel = { x: v0*Math.cos(angleDeg*Math.PI/180), y: v0*Math.sin(angleDeg*Math.PI/180) };
+  draw();
+}
+
+// launch
+function launch(){
+  v0 = parseFloat(speedRange.value);
+  angleDeg = parseFloat(angleRange.value);
+  vel = { x: v0*Math.cos(angleDeg*Math.PI/180), y: v0*Math.sin(angleDeg*Math.PI/180) };
+  pos = { x:0, y:0 };
+  t = 0; traj = [ {x:0,y:0} ];
+  running = true; paused = false;
+}
+
+// pause
+function togglePause(){ paused = !paused; }
+
+// integrate one step
+function step(){
+  if(!running || paused) return;
+  // compute acceleration
+  let ax = 0, ay = -g;
+  if(mode === 'linear'){
+    ax += (-kLinear/mass) * vel.x;
+    ay += (-kLinear/mass) * vel.y;
+  } else if(mode === 'quadratic'){
+    const speed = Math.hypot(vel.x, vel.y);
+    if(speed > 0.00001){
+      ax += (-kQuad/mass) * speed * vel.x;
+      ay += (-kQuad/mass) * speed * vel.y;
+    }
+  }
+  // update velocity (semi-implicit Euler)
+  vel.x += ax * dt;
+  vel.y += ay * dt;
+  // update position
+  pos.x += vel.x * dt;
+  pos.y += vel.y * dt;
+  t += dt;
+  traj.push({ x: pos.x, y: pos.y });
+  // stop when hits ground (y<=0)
+  if(pos.y <= 0 && t>0.01){ running = false; pos.y = Math.max(0, pos.y); }
+}
+
+// draw
+function draw(){
+  // clear
+  ctx.clearRect(0,0,canvas.clientWidth, canvas.clientHeight);
+  // grid
+  drawGrid();
+  // draw trajectory
+  if(traj.length>0){
+    ctx.beginPath();
+    for(let i=0;i<traj.length;i++){
+      const p = worldToCanvas(traj[i].x, traj[i].y);
+      if(i===0) ctx.moveTo(p.x, p.y); else ctx.lineTo(p.x, p.y);
+    }
+    ctx.lineWidth = 2; ctx.strokeStyle = '#ffd166'; ctx.stroke();
+  }
+  // draw projectile
+  const p = worldToCanvas(pos.x, pos.y);
+  ctx.beginPath(); ctx.fillStyle = '#06b6d4'; ctx.arc(p.x, p.y, 8, 0, Math.PI*2); ctx.fill();
+  // draw velocity vector
+  if(vectors.checked){
+    const vscale = 8; ctx.beginPath(); ctx.moveTo(p.x, p.y);
+    ctx.lineTo(p.x + vel.x * vscale, p.y - vel.y * vscale);
+    ctx.strokeStyle = '#f97316'; ctx.lineWidth = 2; ctx.stroke();
+  }
+  // axes labels
+  ctx.fillStyle = '#cfe8ff'; ctx.font = '12px sans-serif';
+  ctx.fillText('0 m', margin-10, canvas.clientHeight - margin + 14);
+  // ground line
+  ctx.beginPath(); const groundY = worldToCanvas(0,0).y; ctx.moveTo(0, groundY); ctx.lineTo(canvas.clientWidth, groundY); ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.lineWidth=1; ctx.stroke();
+}
+
+function drawGrid(){
+  const scale = computeScale();
+  ctx.save();
+  ctx.fillStyle = '#071735'; ctx.fillRect(0,0,canvas.clientWidth, canvas.clientHeight);
+  const groundY = worldToCanvas(0,0).y;
+  // horizontal grid lines every 10 m
+  ctx.strokeStyle = 'rgba(255,255,255,0.03)'; ctx.lineWidth = 1;
+  for(let y=0;y<canvas.clientHeight;y+=50){ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(canvas.clientWidth,y); ctx.stroke(); }
+  ctx.restore();
+}
+
+// animation loop
+let last = performance.now();
+function loop(now){
+  const elapsed = (now-last)/1000; last = now;
+  // run multiple small steps to keep simulation stable
+  const steps = Math.max(1, Math.floor(elapsed / dt));
+  for(let i=0;i<steps;i++){ step(); }
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+// event hooks
+speedRange.addEventListener('input', ()=>{ updateUI(); if(!running) resetSim(); });
+angleRange.addEventListener('input', ()=>{ updateUI(); if(!running) resetSim(); });
+gravityRange.addEventListener('input', ()=>{ updateUI(); if(!running) resetSim(); });
+dragMode.addEventListener('change', ()=>{ updateUI(); });
+launchBtn.addEventListener('click', ()=>{ launch(); updateUI(); });
+pauseBtn.addEventListener('click', ()=>{ togglePause(); pauseBtn.innerText = paused ? 'Resume' : 'Pause'; });
+resetBtn.addEventListener('click', ()=>{ resetSim(); updateUI(); });
+
+// init
+resetSim(); updateUI();
+
+</script>
+</body>
+</html>
